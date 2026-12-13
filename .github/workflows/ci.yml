@@ -16,6 +16,9 @@ jobs:
       - name: Start services
         run: docker compose up -d --build --wait
 
+      - name: Stop monitoring worker
+        run: docker compose stop worker
+
       - name: Run tests
         run: docker compose exec -T web python -m pytest -q
 

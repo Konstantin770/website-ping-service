@@ -34,3 +34,22 @@ def read_status(
 
     except (ValueError, KeyError, TypeError):
         return "unknown", None
+
+
+def write_status(
+    redis: Redis,
+    site_id: int,
+    status: str,
+    checked_at: datetime,
+    ttl: int,
+):
+    data = {
+        "status": status,
+        "checked_at": checked_at.isoformat(),
+    }
+
+    redis.set(
+        status_key(site_id),
+        json.dumps(data),
+        ex=ttl,
+    )

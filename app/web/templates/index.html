@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>Website Ping Service</title>
+
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="/static/script.js" defer></script>
+</head>
+<body>
+
+    <main class="container">
+
+        <header>
+            <h1>Website Ping Service</h1>
+            <p>Мониторинг доступности сайтов</p>
+        </header>
+
+        <form id="site-form">
+
+            <input
+                id="site-url"
+                type="text"
+                placeholder="Введите адрес сайта"
+                aria-label="Адрес сайта"
+                maxlength="2048"
+                autocomplete="off"
+                required
+            >
+
+            <button id="add-button" type="submit" disabled>
+                Добавить
+            </button>
+
+        </form>
+
+        <p id="error-message" role="alert"></p>
+
+        <div class="table-container">
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Адрес сайта</th>
+                        <th>Статус</th>
+                        <th>Последняя проверка</th>
+                    </tr>
+                </thead>
+
+                <tbody id="sites-table">
+                    <tr>
+                        <td colspan="3">Загрузка...</td>
+                    </tr>
+                </tbody>
+            </table>
+
+        </div>
+
+    </main>
+
+</body>
+</html>

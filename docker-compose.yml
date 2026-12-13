@@ -41,6 +41,8 @@ services:
       STATUS_TTL: ${STATUS_TTL:-120}
       USER_AGENT: ${USER_AGENT:-WebsitePingService/1.0}
     depends_on:
+      web:
+        condition: service_healthy
       postgres:
         condition: service_healthy
       redis:

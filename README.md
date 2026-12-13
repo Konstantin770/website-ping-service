@@ -1,22 +1,247 @@
 # Website Ping Service
 
-A web service for monitoring website availability.
+Веб-сервис для автоматического мониторинга доступности сайтов.
 
-## Run
+## Возможности
 
+- Добавление сайтов через веб-интерфейс.
+- Нормализация и валидация URL.
+- Индивидуальные списки сайтов пользователей.
+- Защита от дублирования адресов.
+- Периодические фоновые HTTP-проверки.
+- Отображение статуса и времени последней проверки.
+- Автоматическое обновление интерфейса.
+- Хранение результатов проверок в Redis с TTL.
+
+## Технологии
+
+- Python 3.11
+- FastAPI
+- PostgreSQL
+- SQLAlchemy
+- Alembic
+- Redis
+- HTML, CSS, JavaScript
+- Docker Compose
+- pytest
+- GitHub Actions
+
+## Запуск проекта
+
+Необходимо установить Docker и Docker Compose.
+
+```bash
+git clone https://github.com/Konstantin770/website-ping-service.git
+cd website-ping-service
+cp .env.example .env
 docker compose up --build
+```
 
-Open http://localhost:8002
+Веб-интерфейс доступен по адресу:
 
-## Tests
+http://localhost:8002
 
-docker compose exec -T web python -m pytest -q
+Документация API:
 
-## Architecture
+http://localhost:8002/docs
 
-- FastAPI: Web application and API
-- PostgreSQL: Website storage
-- Redis: Monitoring statuses
-- Worker: Background website checks
+Проверка состояния приложения:
 
-Only the worker may send HTTP requests to monitored websites.
+http://localhost:8002/health
+
+## Архитектура
+
+```mermaid
+flowchart TD
+    U[Browser] --> W[FastAPI]
+    W --> P[(PostgreSQL)]
+    W --> R[(Redis)]
+    P --> M[Monitoring Worker]
+    M --> S[External Websites]
+    M --> R
+```
+
+Проект состоит из четырех Docker-контейнеров:
+
+| Контейнер | Назначение |
+|---|---|
+| web | Веб-интерфейс и API |
+| worker | Фоновый мониторинг |
+| postgres | Хранение сайтов |
+| redis | Хранение статусов |
+
+## Принцип работы
+
+Пользователь добавляет адрес сайта через интерфейс.
+FastAPI нормализует URL и сохраняет его в PostgreSQL.
+
+Воркер получает список уникальных сайтов и проверяет
+их доступность. Результаты записываются в Redis с TTL.
+
+API получает статусы исключительно из Redis.
+Обращения пользователей не создают дополнительных
+HTTP-запросов к отслеживаемым сайтам.
+
+Один уникальный сайт проверяется один раз за цикл,
+независимо от количества пользователей.
+
+## Статусы
+
+- up: HTTP-код от 200 до 399.
+- down: ошибка HTTP или сетевого подключения.
+- unknown: проверка отсутствует или истек TTL.
+
+Автоматические перенаправления не выполняются.
+
+## Нормализация URL
+
+- Удаление пробелов.
+- Добавление HTTPS при отсутствии схемы.
+- Разрешены только HTTP и HTTPS.
+- Приведение схемы и хоста к нижнему регистру.
+- Преобразование доменов в Punycode.
+- Удаление стандартных портов.
+- Удаление фрагментов и завершающих слешей.
+- Отклонение локальных и приватных IP-адресов.
+
+Следующие адреса считаются одинаковыми:
+
+- Example.com
+- https://example.com/
+- example.com:443
+
+## База данных
+
+PostgreSQL содержит три основные таблицы:
+
+- users: анонимные пользователи.
+- sites: уникальные нормализованные URL.
+- user_sites: связи пользователей и сайтов.
+
+Пользователи различаются по UUID в cookie браузера.
+Регистрация и полноценная авторизация не предусмотрены.
+
+Миграции Alembic применяются автоматически при запуске.
+
+## API
+
+| Метод | Адрес | Назначение |
+|---|---|---|
+| GET | / | Веб-интерфейс |
+| GET | /api/sites | Список сайтов и статусы |
+| POST | /api/sites | Добавление сайта |
+| GET | /health | Проверка состояния сервиса |
+| GET | /docs | Swagger |
+
+Пример тела POST-запроса:
+
+```json
+{
+  "url": "Example.com"
+}
+```
+
+## Переменные окружения
+
+| Переменная | Значение по умолчанию | Назначение |
+|---|---|---|
+| WEB_PORT | 8002 | Порт приложения |
+| POSTGRES_HOST | postgres | Хост PostgreSQL |
+| POSTGRES_PORT | 5432 | Порт PostgreSQL |
+| POSTGRES_DB | website_ping | Название базы |
+| POSTGRES_USER | ping_user | Пользователь базы |
+| POSTGRES_PASSWORD | local_dev_only | Демонстрационный пароль |
+| REDIS_HOST | redis | Хост Redis |
+| REDIS_PORT | 6379 | Порт Redis |
+| CHECK_INTERVAL | 60 | Пауза между циклами, сек. |
+| HTTP_TIMEOUT | 5 | Таймаут сетевых операций, сек. |
+| STATUS_TTL | 120 | Срок хранения статуса, сек. |
+| USER_AGENT | WebsitePingService/1.0 | User-Agent воркера |
+
+Файл .env исключен из Git.
+Для реального развертывания пароль необходимо заменить.
+
+## Структура проекта
+
+```text
+app/
+    core/
+    sites/
+    normalization/
+    monitoring/
+    web/
+tests/
+migrations/
+.github/workflows/
+Dockerfile
+docker-compose.yml
+alembic.ini
+requirements.txt
+.env.example
+README.md
+AGENTS.md
+```
+
+Код организован по функциональным модулям.
+
+## Тестирование
+
+```bash
+docker compose up -d --build --wait
+docker compose stop worker
+docker compose exec -T web python -m pytest -v
+docker compose start worker
+```
+
+Юнит-тесты проверяют нормализацию, HTTP-проверки
+с замоканными запросами и логику воркера.
+
+Интеграционные тесты используют настоящие
+PostgreSQL и Redis.
+
+## CI/CD
+
+GitHub Actions автоматически запускает тесты
+для каждого Pull Request в main.
+
+Разработка ведется в отдельных feature-ветках.
+Прямые пуши в main запрещены правилами защиты.
+Слияние требует успешного прохождения CI.
+
+## Безопасность
+
+- Разрешены только HTTP и HTTPS.
+- Запрещены локальные и приватные IP-адреса.
+- IP-адреса проверяются перед подключением.
+- Автоматические перенаправления отключены.
+- Используются сетевые таймауты.
+- API не обращается к отслеживаемым сайтам.
+- Секреты не хранятся в Git.
+- PostgreSQL и Redis не публикуют внешние порты.
+
+## Ограничения
+
+Проект предназначен для учебного локального запуска.
+Для публичного развертывания необходимы дополнительная
+сетевая изоляция, защита сессий и ограничения нагрузки.
+
+Интервал между началами циклов включает время проверки
+сайтов. DNS-разрешение не ограничено таймаутом HTTP.
+
+Интерфейс обновляет статусы каждые 5 секунд.
+Серый индикатор отображается при отсутствии
+актуального результата в Redis.
+
+## Логирование
+
+```bash
+docker compose logs -f worker
+```
+
+## Остановка проекта
+
+```bash
+docker compose down
+```
+
+Данные PostgreSQL сохраняются в Docker volume.
